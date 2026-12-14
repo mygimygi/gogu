@@ -1888,11 +1888,11 @@ function drawCan(c, x, y, s, mood){ // 쇠 깡통 로봇
   c.strokeStyle = "#5E6873"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(x, y0); c.lineTo(x, y0 - s*.16); c.stroke(); c.fillStyle = "#E2552B"; c.beginPath(); c.arc(x, y0 - s*.19, s*.06, 0, 7); c.fill();
   if(mood) face(c, x, y - s*.05, s*.85, mood);
 }
-function drawCottonFriend(c, x, y, r){
+function drawCottonFriend(c, x, y, r, noFace){
   c.save(); c.shadowColor = "rgba(0,0,0,.25)"; c.shadowBlur = r*.2; c.shadowOffsetY = r*.08;
   c.fillStyle = "#FFFFFF"; c.beginPath(); [[-.45, .1, .55], [.45, .12, .55], [0, -.25, .65], [-.2, .25, .5], [.25, .28, .5]].forEach(([dx, dy, rr]) => { c.moveTo(x + dx*r + rr*r, y + dy*r); c.arc(x + dx*r, y + dy*r, rr*r, 0, 7); }); c.fill(); c.restore();
   c.fillStyle = "rgba(170,175,190,.25)"; c.beginPath(); c.arc(x + r*.35, y + r*.35, r*.4, 0, 7); c.fill();
-  face(c, x, y + r*.05, r*1.25, "happy");
+  if(!noFace) face(c, x, y + r*.05, r*1.25, "happy");
 }
 // 재료 무늬가 들어간 둥근 방울 (버블 게임)
 const BUB = [{id:"felt", col:"#D23B32"}, {id:"bubble", col:"#2E9BE0"}, {id:"cardboard", col:"#B8782F"}, {id:"towel", col:"#E9B52E"}, {id:"foil", col:"#7E8B99"}, {id:"cotton", col:"#F2F2F2"}];
@@ -2368,30 +2368,73 @@ function makeDrop(){
 
 /* ================= 4. 열 도둑 잡기 (두더지 게임) ================= */
 const THIEF = [
-  {k:"ice", name:"얼음 도둑", pts:10, bad:true}, {k:"gust", name:"찬바람 도둑", pts:10, bad:true}, {k:"can", name:"쇠 깡통 도둑", pts:15, bad:true},
-  {k:"pot", name:"군고구마", pts:-15, bad:false, msg:"고구마는 친구예요!"}, {k:"cotton", name:"솜 친구", pts:-10, bad:false, msg:"솜은 단열 친구예요!"}
+  {k:"ice", name:"얼음", pts:10, bad:true}, {k:"gust", name:"찬바람", pts:10, bad:true}, {k:"can", name:"쇠 깡통", pts:15, bad:true},
+  {k:"pot", name:"군고구마", pts:-15, bad:false, msg:"고구마는 지켜야 해요!"}, {k:"cotton", name:"솜", pts:-10, bad:false, msg:"솜은 단열 친구예요!"}
 ];
 const MOLE_TIME = 45;
+// 나오고 들어가는 속도: 처음보다 40% 느리게 (시간은 1/0.6배)
+const M_RISE = .25, M_FALL = .33, M_HURT = .7;
+// 두더지 그리기 (스프라이트 좌표 0~w 안에) — mood: "" 보통, "hurt" 윽!
+function drawMole(x, w, mood){
+  const cx = w/2, bw = w*.66, top = w*.05, hy = top + bw*.42;
+  x.save(); x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = w*.04;
+  x.beginPath(); x.moveTo(cx - bw/2, w); x.lineTo(cx - bw/2, hy); x.arc(cx, hy, bw/2, Math.PI, 0); x.lineTo(cx + bw/2, w); x.closePath();
+  const gr = x.createLinearGradient(cx - bw/2, 0, cx + bw/2, 0); gr.addColorStop(0, "#5A3820"); gr.addColorStop(.38, "#9A6A45"); gr.addColorStop(1, "#4E301B");
+  x.fillStyle = gr; x.fill(); x.restore();
+  // 털
+  const r = rng(77); x.strokeStyle = "rgba(40,22,10,.35)"; x.lineWidth = Math.max(1, w*.006); x.lineCap = "round";
+  for(let i = 0; i < 70; i++){ const a = Math.PI + r()*Math.PI, d = r()*bw*.48, px = cx + Math.cos(a)*d, py = hy + Math.sin(a)*d + r()*w*.5; if(py > w) continue; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (r() - .5)*w*.03, py + w*.025); x.stroke(); }
+  // 배
+  x.fillStyle = "rgba(226,190,150,.9)"; x.beginPath(); x.ellipse(cx, hy + bw*.62, bw*.3, bw*.42, 0, 0, 7); x.fill();
+  // 얼굴
+  const ey = top + bw*.3, ex = bw*.17;
+  if(mood === "hurt"){
+    x.strokeStyle = "#1B1210"; x.lineWidth = Math.max(2, w*.018);
+    [[-1, 1], [1, -1]].forEach(([sd, dir]) => { const X = cx + sd*ex; x.beginPath(); x.moveTo(X - dir*w*.035, ey - w*.03); x.lineTo(X + dir*w*.025, ey); x.lineTo(X - dir*w*.035, ey + w*.03); x.stroke(); });
+    x.fillStyle = "#7A1F1F"; x.beginPath(); x.ellipse(cx, ey + bw*.32, bw*.1, bw*.08, 0, 0, 7); x.fill();
+    x.fillStyle = "#9CD2FF"; x.beginPath(); x.moveTo(cx + bw*.4, ey - bw*.18); x.quadraticCurveTo(cx + bw*.47, ey - bw*.05, cx + bw*.4, ey - bw*.02); x.quadraticCurveTo(cx + bw*.34, ey - bw*.05, cx + bw*.4, ey - bw*.18); x.fill();
+  } else {
+    x.fillStyle = "#1B1210"; x.beginPath(); x.arc(cx - ex, ey, w*.03, 0, 7); x.arc(cx + ex, ey, w*.03, 0, 7); x.fill();
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(cx - ex + w*.01, ey - w*.01, w*.01, 0, 7); x.arc(cx + ex + w*.01, ey - w*.01, w*.01, 0, 7); x.fill();
+    x.fillStyle = "#fff"; x.fillRect(cx - w*.025, ey + bw*.24, w*.022, w*.03); x.fillRect(cx + w*.004, ey + bw*.24, w*.022, w*.03);
+  }
+  x.fillStyle = "rgba(255,130,150,.45)"; x.beginPath(); x.arc(cx - bw*.3, ey + bw*.14, w*.035, 0, 7); x.arc(cx + bw*.3, ey + bw*.14, w*.035, 0, 7); x.fill();
+  x.fillStyle = "#F28BA0"; x.beginPath(); x.ellipse(cx, ey + bw*.15, bw*.09, bw*.065, 0, 0, 7); x.fill();
+  x.strokeStyle = "rgba(30,15,10,.55)"; x.lineWidth = Math.max(1, w*.006);
+  for(const sd of [-1, 1]) for(let k = -1; k <= 1; k++){ x.beginPath(); x.moveTo(cx + sd*bw*.12, ey + bw*.17 + k*w*.012); x.lineTo(cx + sd*bw*.4, ey + bw*.12 + k*w*.035); x.stroke(); }
+}
+// 두더지가 앞발로 물건을 들고 있는 그림
+function drawMoleWith(x, w, t, mood){
+  drawMole(x, w, mood);
+  const cx = w/2, iy = w*.66;
+  if(t.k === "ice") drawIce(x, cx, iy, w*.34, null);
+  else if(t.k === "gust") drawGust(x, cx, iy, w*.19, null);
+  else if(t.k === "can") drawCan(x, cx, iy + w*.02, w*.34, null);
+  else if(t.k === "cotton") drawCottonFriend(x, cx, iy, w*.15, true);
+  else { x.save(); x.translate(cx, iy); x.rotate(-.18); x.drawImage(potatoCanvas(), -w*.25, -w*.125, w*.5, w*.25); x.restore(); }
+  x.fillStyle = "#C99A73"; x.strokeStyle = "rgba(60,35,20,.5)"; x.lineWidth = Math.max(1, w*.006);
+  for(const sd of [-1, 1]){ x.beginPath(); x.ellipse(cx + sd*w*.19, iy + w*.02, w*.065, w*.05, sd*.4, 0, 7); x.fill(); x.stroke(); }
+}
 function makeMole(){
   let holes, ups, score, time, nextT, combo, hits, mistakes, mallet, G;
   function layout(){
     const W = GE.W, H = GE.H, top = GE.hudH + 10, avail = H - top - 10;
-    const cols = 3, rows = 3, cell = Math.min(W/cols, avail/rows), ox = (W - cell*cols)/2, oy = top + (avail - cell*rows)/2;
+    const cols = 3, rows = 3, cell = Math.min(W/cols, avail/(rows + .3)), ox = (W - cell*cols)/2, oy = top + cell*.3 + (avail - cell*(rows + .3))/2; // 맨 윗줄 두더지가 점수 줄에 가리지 않게
     G = {cell, ox, oy, cols, rows};
     holes = []; for(let r = 0; r < rows; r++) for(let c = 0; c < cols; c++) holes.push({x:ox + (c + .5)*cell, y:oy + (r + .72)*cell});
   }
-  const sprChar = (t, s) => gSpr("m:" + t.k + Math.round(s), s*1.3, s*1.3, (x, w) => {
-    const c = w/2;
-    if(t.k === "ice") drawIce(x, c, c + s*.08, s*.82, "angry");
-    else if(t.k === "gust") drawGust(x, c, c + s*.08, s*.48, "angry");
-    else if(t.k === "can") drawCan(x, c, c + s*.12, s*.82, "angry");
-    else if(t.k === "cotton") drawCottonFriend(x, c, c + s*.08, s*.38);
-    else { x.save(); x.translate(c, c + s*.1); x.rotate(-.35); x.drawImage(potatoCanvas(), -s*.62, -s*.31, s*1.24, s*.62); x.restore(); face(x, c, c + s*.05, s*.5, "happy"); }
-  });
+  const sprChar = (t, s, mood) => gSpr("m:" + t.k + mood + Math.round(s), s*1.3, s*1.3, (x, w) => drawMoleWith(x, w, t, mood));
+  // 지금 얼마나 올라와 있는지 (0~1)
+  function riseOf(u){
+    if(u.hit) return u.hit < M_HURT ? 1 : Math.max(0, 1 - (u.hit - M_HURT)/M_FALL);
+    if(u.ph < M_RISE) return u.ph/M_RISE;
+    if(u.ph < M_RISE + u.stay) return 1;
+    return Math.max(0, 1 - (u.ph - M_RISE - u.stay)/M_FALL);
+  }
   const m = {
     id:"mole", name:"열 도둑 잡기",
-    intro:() => `<p style="margin:0">보온 상자 구멍에서 <b>열 도둑</b>이 튀어나와요. 얼음·찬바람·쇠 깡통 도둑은 <b>재빨리 눌러서</b> 혼내 주세요!</p>
-      <p style="margin:0">하지만 <b>군고구마</b>와 <b>솜 친구</b>는 누르면 안 돼요. 솜은 열을 지켜 주는 단열 친구거든요.</p>
+    intro:() => `<p style="margin:0">보온 상자 구멍에서 <b>두더지</b>가 물건을 들고 올라와요. <b>얼음·찬바람·쇠 깡통</b>을 든 두더지는 열 도둑이에요. <b>재빨리 눌러서</b> 혼내 주세요!</p>
+      <p style="margin:0">하지만 <b>군고구마</b>나 <b>솜</b>을 든 두더지는 누르면 안 돼요. 솜은 열을 지켜 주는 단열 친구거든요.</p>
       <p class="sub" style="margin:0">${MOLE_TIME}초 동안 점수를 모아요. 갈수록 빨라져요!</p>`,
     resize(){ layout(); },
     bg(c, W, H){
@@ -2410,38 +2453,45 @@ function makeMole(){
     hud:() => ({l:`점수 ${score || 0}`, c:`남은 시간 ${Math.ceil(time == null ? MOLE_TIME : time)}초`, r:`${Math.ceil(time == null ? MOLE_TIME : time)}초`}),
     step(dt){
       time -= dt;
-      if(time <= 0){ time = 0; return gEnd(score, "시간 끝!", `<ul><li><i style="background:var(--good)">${hits}</i><span>열 도둑을 잡았어요</span></li><li><i style="background:var(--hot)">${mistakes}</i><span>친구를 잘못 눌렀어요 (군고구마·솜)</span></li></ul>`); }
+      if(time <= 0){ time = 0; return gEnd(score, "시간 끝!", `<ul><li><i style="background:var(--good)">${hits}</i><span>열 도둑 두더지를 잡았어요</span></li><li><i style="background:var(--hot)">${mistakes}</i><span>친구(군고구마·솜)를 든 두더지를 눌렀어요</span></li></ul>`); }
       const prog = 1 - time/MOLE_TIME;
       nextT -= dt;
       if(nextT <= 0){
-        nextT = Math.max(.35, .95 - prog*.6)*(.7 + Math.random()*.6);
+        nextT = Math.max(.4, 1 - prog*.6)*(.7 + Math.random()*.6);
         const free = holes.map((h, i) => i).filter(i => !ups.some(u => u.i === i));
         if(free.length && ups.length < 2 + Math.floor(prog*3)){
           const i = free[(Math.random()*free.length)|0], roll = Math.random();
           const t = roll < .78 ? THIEF[(Math.random()*3)|0] : THIEF[3 + ((Math.random()*2)|0)];
-          ups.push({i, t, ph:0, stay:Math.max(.55, 1.25 - prog*.7), hit:0});
+          ups.push({i, t, ph:0, stay:Math.max(.92, 2.08 - prog*1.17), hit:0});
         }
       }
       ups.forEach(u => { if(u.hit) u.hit += dt; else u.ph += dt; });
-      ups = ups.filter(u => (u.hit ? u.hit < .35 : u.ph < u.stay + .36));
+      ups = ups.filter(u => u.hit ? u.hit < M_HURT + M_FALL : u.ph < M_RISE + u.stay + M_FALL);
       if(mallet){ mallet.t -= dt; if(mallet.t <= 0) mallet = null; }
     },
     draw(c){
       if(!ups) return;
       const {cell} = G, s = cell*.78;
       for(const u of ups){
-        const h = holes[u.i];
-        let rise;
-        if(u.hit) rise = Math.max(0, 1 - u.hit/.3);
-        else rise = u.ph < .15 ? u.ph/.15 : u.ph < u.stay + .15 ? 1 : Math.max(0, 1 - (u.ph - u.stay - .15)/.2);
-        const spr = sprChar(u.t, s), w = s*1.3, sq = u.hit ? 1 - Math.min(.35, u.hit*1.6) : 1;
-        c.save(); c.beginPath(); c.rect(h.x - cell*.5, h.y - cell*1.2, cell, cell*1.2); c.clip();
-        c.drawImage(spr, h.x - w/2*(2 - sq), h.y - w*.92*rise + w*(1 - sq)*.5, w*(2 - sq), w*sq);
+        const h = holes[u.i], rise = riseOf(u), hurt = u.hit && u.hit < M_HURT;
+        const spr = sprChar(u.t, s, hurt ? "hurt" : ""), w = s*1.3;
+        const sq = hurt && u.hit < .15 ? .9 : 1, shake = hurt ? Math.sin(u.hit*60)*2*(1 - u.hit/M_HURT) : 0;
+        // 구멍 앞쪽 테두리 위로만 보이게 잘라서 그려요 (몸 아랫부분은 구멍 속에 있는 것처럼)
+        c.save(); c.beginPath();
+        c.moveTo(h.x - cell*.5, h.y - cell*1.25); c.lineTo(h.x + cell*.5, h.y - cell*1.25); c.lineTo(h.x + cell*.5, h.y); c.lineTo(h.x + cell*.36, h.y);
+        c.ellipse(h.x, h.y, cell*.36, cell*.13, 0, 0, Math.PI); c.lineTo(h.x - cell*.5, h.y); c.closePath(); c.clip();
+        c.drawImage(spr, h.x - w/2 + shake, h.y - w*.92*rise + w*(1 - sq) + cell*.07, w, w*sq);
         c.restore();
-        // 구멍 앞 테두리 (캐릭터 아랫부분 가리기)
-        c.beginPath(); c.ellipse(h.x, h.y + 1, cell*.37, cell*.14, 0, .05, Math.PI - .05); c.lineTo(h.x - cell*.37, h.y + cell*.2); c.lineTo(h.x + cell*.37, h.y + cell*.2); c.closePath();
-        c.fillStyle = pat(c, "styro", 120); c.fill();
-        if(u.hit && u.t.bad){ c.fillStyle = "#FFE08A"; for(let k = 0; k < 4; k++){ const a = u.hit*8 + k*1.6; c.beginPath(); c.arc(h.x + Math.cos(a)*s*.45, h.y - s*.75 + Math.sin(a)*s*.12, 4, 0, 7); c.fill(); } }
+        c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 2.5; c.beginPath(); c.ellipse(h.x, h.y + 1, cell*.365, cell*.135, 0, .08, Math.PI - .08); c.stroke();
+        if(hurt){
+          // 별과 "윽!" 말풍선
+          const hy = h.y - w*.92 + w*.06;
+          c.fillStyle = "#FFE08A"; for(let k = 0; k < 4; k++){ const a = u.hit*7 + k*1.57; c.beginPath(); c.arc(h.x + Math.cos(a)*s*.32, hy + Math.sin(a)*s*.07, Math.max(3, s*.03), 0, 7); c.fill(); }
+          const txt = u.t.bad ? "윽!" : "윽! 친구예요", fs = Math.max(16, s*.16);
+          c.font = `${fs}px "Jua", "Noto Sans KR", sans-serif`; const tw = c.measureText(txt).width + fs*.9, bx = Math.min(GE.W - tw - 6, h.x + s*.18), by = hy - fs*1.6;
+          rrect(c, bx, by, tw, fs*1.5, fs*.5); c.fillStyle = "#fff"; c.fill(); c.strokeStyle = "#1B1210"; c.lineWidth = 2; c.stroke();
+          c.fillStyle = u.t.bad ? "#C63A22" : "#2569B8"; c.textAlign = "left"; c.textBaseline = "middle"; c.fillText(txt, bx + fs*.45, by + fs*.78);
+        }
       }
       if(mallet){ // 뿅망치
         c.save(); c.translate(mallet.x + 24, mallet.y - 10); c.rotate(-.9 + (1 - mallet.t/.18)*.9);
@@ -2449,24 +2499,24 @@ function makeMole(){
         rrect(c, -26, -18, 52, 26, 8); c.fillStyle = "#E2552B"; c.fill(); c.fillStyle = "rgba(255,255,255,.35)"; c.fillRect(-22, -14, 44, 6);
         c.restore();
       }
-      if(combo >= 3){ c.font = '22px "Jua", "Noto Sans KR", sans-serif'; c.textAlign = "left"; c.fillStyle = "#FFD36B"; c.fillText(`콤보 ${combo}`, 14, GE.hudH + 22); }
+      if(combo >= 3){ c.font = '22px "Jua", "Noto Sans KR", sans-serif'; c.textAlign = "left"; c.textBaseline = "middle"; c.fillStyle = "#FFD36B"; c.fillText(`콤보 ${combo}`, 14, GE.hudH + 22); }
     },
     down(x, y){
       if(GE.state !== "play") return;
       mallet = {x, y, t:.18};
       const {cell} = G;
       let target = null;
-      for(const u of ups){ if(u.hit) continue; const h = holes[u.i]; if(Math.abs(x - h.x) < cell*.48 && y > h.y - cell*.95 && y < h.y + cell*.3 && u.ph < u.stay + .2){ target = u; break; } }
+      for(const u of ups){ if(u.hit) continue; const h = holes[u.i]; if(Math.abs(x - h.x) < cell*.48 && y > h.y - cell*1.05 && y < h.y + cell*.3 && riseOf(u) > .3){ target = u; break; } }
       if(!target){ combo = 0; return; }
       target.hit = .001;
       const h = holes[target.i];
       if(target.t.bad){
         combo++; hits++; const pts = target.t.pts + Math.min(20, combo*2); score += pts;
-        gPop(combo >= 3 ? `퍽! 콤보 ${combo}` : `퍽! +${pts}`, h.x, h.y - cell*.8, "#FFE08A", combo >= 3);
-        gParts(h.x, h.y - cell*.4, "#CFE8FF", 12);
+        gPop(combo >= 3 ? `콤보 ${combo}! +${pts}` : `+${pts}`, h.x, h.y - cell*1.05, "#FFE08A", combo >= 3);
+        gParts(h.x, h.y - cell*.45, "#CFE8FF", 12);
       } else {
         combo = 0; mistakes++; score = Math.max(0, score + target.t.pts);
-        gPop(`앗! ${target.t.msg} ${target.t.pts}`, h.x, h.y - cell*.8, "#FF9C7A");
+        gPop(`${target.t.msg} ${target.t.pts}`, h.x, h.y - cell*1.05, "#FF9C7A");
       }
     },
     move(){}, up(){}, key(){}
@@ -2640,8 +2690,8 @@ function thumbSrc(id){
     c.fillStyle = pat(c, "wood", 200); c.fillRect(0, 0, W, H); c.fillStyle = "rgba(30,15,8,.3)"; c.fillRect(0, 0, W, H);
     rrect(c, 20, 30, 280, 140, 16); c.fillStyle = pat(c, "styro", 80); c.fill();
     [[75, 125], [160, 125], [245, 125]].forEach(([x, y], i) => { c.beginPath(); c.ellipse(x, y, 34, 12, 0, 0, 7); c.fillStyle = "#1A100C"; c.fill();
-      if(i === 0) drawIce(c, x, y - 30, 44, "angry"); if(i === 2) drawCan(c, x, y - 32, 46, "angry"); if(i === 1) drawCottonFriend(c, x, y - 26, 18);
-      c.beginPath(); c.ellipse(x, y + 1, 35, 13, 0, .05, Math.PI - .05); c.lineTo(x - 35, y + 30); c.lineTo(x + 35, y + 30); c.closePath(); c.fillStyle = pat(c, "styro", 80); c.fill(); });
+      const mw = 70; c.save(); c.translate(x - mw/2, y - mw*.92); drawMoleWith(c, mw, THIEF[[0, 4, 2][i]], i === 2 ? "hurt" : ""); c.restore();
+      c.strokeStyle = "rgba(255,255,255,.75)"; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y + 1, 34, 12, 0, .08, Math.PI - .08); c.stroke(); });
   }
   GE.dpr = saveDpr; GE.spr = saveSpr;
   return THUMBS[id] = cv.toDataURL("image/jpeg", .85);
