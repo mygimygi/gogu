@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>군고구마 단열 실험실</title>
-<meta name="claude:search" content="초등 5학년 과학 '열과 우리 생활' 단원의 가상 단열 실험 도구입니다. 학생이 코인 12개로 통, 감쌀 재료, 뚜껑을 골라 군고구마 보온 장치를 설계하고, 30분 동안 온도가 내려가는 시뮬레이션을 본 뒤 1차·2차 보고서와 보고서 이미지를 만들고, 마지막에 벽돌깨기·버블·두더지·점프 등 단열을 주제로 한 미니게임 5가지를 합니다. 자주색 고구마 껍질과 노란 속살 색을 쓴 태블릿용 화면입니다.">
+<meta name="claude:search" content="초등 5학년 과학 '열과 우리 생활' 단원의 가상 단열 실험 도구입니다. 학생이 코인 12개로 통, 감쌀 재료, 뚜껑을 골라 군고구마 보온 장치를 설계하고, 30분 동안 온도가 내려가는 시뮬레이션을 본 뒤 1차·2차 보고서와 보고서 이미지를 만들고, 마지막에 벽돌깨기·버블·두더지·점프·컵 돌리기 등 단열을 주제로 한 미니게임 6가지를 합니다. 자주색 고구마 껍질과 노란 속살 색을 쓴 태블릿용 화면입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -1694,7 +1694,7 @@ function viewFinal(app){
     <p class="sub" style="margin:0">다 쓰고 아래 <b>보고서 이미지 만들기</b>를 누르면 보고서가 한 장의 그림으로 만들어져요.</p>
     <div id="out" class="save"></div>
   </div>
-  <div class="card gamecard"><div><h3>보너스 · 미니게임 5가지</h3><p>단열 벽돌깨기, 재료 버블 터트리기, 찬바람 막기, 열 도둑 잡기, 고구마 점프! 실험에서 배운 단열 이야기로 만든 게임이에요.</p></div>
+  <div class="card gamecard"><div><h3>보너스 · 미니게임 ${GAMES.length}가지</h3><p>${GAMES.map(g => g.name).join(", ")}! 실험에서 배운 단열 이야기로 만든 게임이에요.</p></div>
     <button class="btn" id="togame">게임 고르러 가기 →</button></div>`;
   setBar(`<button class="btn sec" id="restart">처음으로</button>`, `<button class="btn" id="make">보고서 이미지 만들기</button>`);
   addChart($("#chart"), seriesFor(1), DUR);
@@ -2813,13 +2813,158 @@ function makeRun(){
   return m;
 }
 
+/* ================= 6. 단열재 찾기 (컵 돌리기) ================= */
+// 접시 위 뒤집은 컵 하나에 단열재를 넣고 컵을 섞어요. 단열재가 든 컵을 맞혀요. 틀린 컵 아래에는 얼음이 있어요.
+const josa = (w, a, b) => { const t = w.replace(/\(.*\)$/, "").trim(), c = t.charCodeAt(t.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); };
+const CUP_MATS = ["cotton", "styroplate", "bubble", "felt", "towel"];
+const CUP_MSG = {cotton:"공기층이 많아 열을 지켜요", styroplate:"알갱이 속 공기가 열을 막아요", bubble:"방울 속 공기가 열을 막아요", felt:"보송보송 공기를 품어요", towel:"실 고리 사이 공기층!"};
+function drawCup(x, w, h){ // 뒤집은 도자기 컵 (스프라이트 안 좌표, 아래쪽이 입구)
+  const cx = w/2, rB = w*.46, rT = w*.32, top = h*.1, bot = h*.9, ry = w*.09;
+  const body = new Path2D(); body.moveTo(cx - rT, top); body.lineTo(cx - rB, bot); body.ellipse(cx, bot, rB, ry, 0, Math.PI, 0, true); body.lineTo(cx + rT, top); body.closePath();
+  x.save(); x.shadowColor = "rgba(0,0,0,.35)"; x.shadowBlur = w*.06; x.shadowOffsetX = w*.03; x.shadowOffsetY = w*.03;
+  x.fillStyle = "#C8452A"; x.fill(body); x.restore();
+  let gr = x.createLinearGradient(cx - rB, 0, cx + rB, 0);
+  [[0, "#7E1E10"], [.18, "#C8452A"], [.32, "#F08A64"], [.42, "#E3583A"], [.78, "#B33A22"], [1, "#6E180C"]].forEach(s => gr.addColorStop(s[0], s[1]));
+  x.fillStyle = gr; x.fill(body);
+  // 띠 무늬
+  x.save(); x.clip(body); x.fillStyle = "rgba(255,240,220,.85)";
+  for(const t of [.42, .52]){ const y = top + (bot - top)*t, rr = rT + (rB - rT)*t; x.beginPath(); x.ellipse(cx, y, rr, ry*.9, 0, 0, Math.PI); x.ellipse(cx, y + h*.025, rr, ry*.9, 0, Math.PI, 0, true); x.fill(); }
+  gr = x.createLinearGradient(0, top, 0, bot); gr.addColorStop(0, "rgba(255,255,255,.15)"); gr.addColorStop(1, "rgba(0,0,0,.25)"); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  x.restore();
+  // 컵 바닥(위쪽 납작한 면)
+  gr = x.createLinearGradient(cx - rT, top - ry, cx + rT, top + ry); gr.addColorStop(0, "#F7A07F"); gr.addColorStop(1, "#B33A22");
+  x.fillStyle = gr; x.beginPath(); x.ellipse(cx, top, rT, ry*.85, 0, 0, 7); x.fill();
+  x.strokeStyle = "rgba(255,255,255,.5)"; x.lineWidth = Math.max(1.5, w*.012); x.beginPath(); x.ellipse(cx, top, rT*.96, ry*.78, 0, Math.PI*1.05, Math.PI*1.7); x.stroke();
+  // 입구 테두리
+  x.strokeStyle = "rgba(90,20,10,.8)"; x.lineWidth = Math.max(2, w*.016); x.beginPath(); x.ellipse(cx, bot, rB, ry, 0, 0, Math.PI); x.stroke();
+  // 반짝이는 빛
+  x.save(); x.clip(body); x.fillStyle = "rgba(255,255,255,.55)"; x.beginPath(); x.ellipse(cx - rB*.48, top + (bot - top)*.45, w*.035, (bot - top)*.32, .12, 0, 7); x.fill(); x.restore();
+}
+function makeCups(){
+  let n, slots, cups, item, mat, round, score, lives, ph, t, swaps, sw, pickI, ok, streak, L;
+  const ease = p => p < .5 ? 2*p*p : 1 - (-2*p + 2)**2/2;
+  function layout(){
+    const W = GE.W, H = GE.H, cw = Math.min(W/((n || 3) + .6), (H - GE.hudH)*.3, 230);
+    L = {cw, ch:cw*.95, ty:GE.hudH + (H - GE.hudH)*.6};
+    const gap = Math.min(W/((n || 3) + .15), cw*1.5); L.pw = Math.min(cw*1.3, gap*.98);
+    slots = []; for(let i = 0; i < (n || 3); i++) slots.push(W/2 + (i - ((n || 3) - 1)/2)*gap);
+  }
+  function newRound(){
+    n = round >= 4 ? 4 : 3; layout();
+    cups = []; for(let i = 0; i < n; i++) cups.push({slot:i, x:slots[i], y:0, lift:1, z:0});
+    item = (Math.random()*n)|0; mat = CUP_MATS[round % CUP_MATS.length];
+    const count = Math.min(16, 4 + round*2), dur = Math.max(.2, .62 - round*.05);
+    swaps = []; for(let k = 0; k < count; k++){ let a = (Math.random()*n)|0, b = (Math.random()*(n - 1))|0; if(b >= a) b++; swaps.push({a, b, dur}); }
+    ph = "show"; t = 0; sw = null; pickI = -1; ok = false;
+    gPop(`${josa(byId[mat].name, "을", "를")} 잘 보세요!`, GE.W/2, Math.max(GE.hudH + 30, L.ty - L.ch*1.95), "#FFE08A", true);
+  }
+  const m = {
+    id:"cups", name:"단열재 찾기",
+    intro:() => `<p style="margin:0">접시 위 컵 하나에 <b>단열재</b>(솜·스티로폼·뽁뽁이…)를 넣고 컵을 빙글빙글 섞어요. 섞기가 끝나면 <b>단열재가 든 컵을 눌러</b> 찾아요!</p>
+      <p style="margin:0">틀린 컵 아래에는 <b>얼음</b>이 있어요. 기회는 3번! 라운드가 올라갈수록 더 빨리, 더 많이 섞고 5라운드부터는 컵이 4개가 돼요.</p>`,
+    resize(){ layout(); if(cups) cups.forEach(c => { if(!sw || (sw.a !== cups.indexOf(c) && sw.b !== cups.indexOf(c))) c.x = slots[c.slot]; }); },
+    bg(c, W, H){
+      c.fillStyle = pat(c, "wood", 300); c.fillRect(0, 0, W, H);
+      const gr = c.createRadialGradient(W/2, H*.55, 10, W/2, H*.55, Math.max(W, H)*.7); gr.addColorStop(0, "rgba(255,215,160,.25)"); gr.addColorStop(.55, "rgba(30,15,8,.2)"); gr.addColorStop(1, "rgba(10,5,2,.7)");
+      c.fillStyle = gr; c.fillRect(0, 0, W, H);
+    },
+    start(){ round = 0; score = 0; lives = 3; streak = 0; newRound(); },
+    hud:() => ({l:`점수 ${score || 0}`, c:`${(round || 0) + 1}라운드 · 컵 ${n || 3}개`, cs:`${(round || 0) + 1}라운드`, lives:lives == null ? 3 : lives}),
+    step(dt){
+      t += dt;
+      if(ph === "show"){ if(t > 1.6){ ph = "drop"; t = 0; } }
+      else if(ph === "drop"){ cups.forEach(c => c.lift = Math.max(0, 1 - t/.35)); if(t > .55){ ph = "shuffle"; t = 0; } }
+      else if(ph === "shuffle"){
+        if(!sw){ if(!swaps.length){ ph = "pick"; t = 0; gPop("단열재는 어디에?", GE.W/2, Math.max(GE.hudH + 30, L.ty - L.ch*1.6), "#FFFFFF", true); return; }
+          const s = swaps.shift(), A = cups.findIndex(c => c.slot === s.a), B = cups.findIndex(c => c.slot === s.b);
+          sw = {A, B, from:[cups[A].slot, cups[B].slot], dur:s.dur, t:0}; }
+        sw.t += dt;
+        const p = ease(Math.min(1, sw.t/sw.dur)), [sa, sb] = sw.from, a = cups[sw.A], b = cups[sw.B];
+        a.x = slots[sa] + (slots[sb] - slots[sa])*p; b.x = slots[sb] + (slots[sa] - slots[sb])*p;
+        a.z = Math.sin(Math.PI*p); b.z = -Math.sin(Math.PI*p); // 하나는 앞으로, 하나는 뒤로 돌아가요
+        if(sw.t >= sw.dur){ a.slot = sb; b.slot = sa; a.x = slots[sb]; b.x = slots[sa]; a.z = b.z = 0; sw = null; }
+      }
+      else if(ph === "reveal"){
+        cups.forEach((c, i) => { const target = i === pickI || (t > .5 && i === item) || t > 1.1 ? 1 : 0; c.lift += (target - c.lift)*Math.min(1, dt*10); });
+        if(t > 2.3){
+          if(!ok && lives <= 0) return gEnd(score, "기회를 다 썼어요!", `<p style="margin:0">${round + 1}라운드까지 왔어요. 연속으로 맞힌 기록이 높을수록 점수가 커요.</p>`);
+          round++; newRound();
+        }
+      }
+    },
+    draw(c){
+      if(!cups) return;
+      const {cw, ch, ty} = L, cs = gSpr("cup" + Math.round(cw), cw, ch, (x, w, h) => drawCup(x, w, h));
+      const plate = gSpr("plate" + Math.round(cw), cw*1.5, cw*.5, (x, w, h) => {
+        x.save(); x.shadowColor = "rgba(0,0,0,.45)"; x.shadowBlur = w*.05; x.shadowOffsetY = h*.08;
+        x.beginPath(); x.ellipse(w/2, h*.45, w*.46, h*.36, 0, 0, 7); x.fillStyle = "#EDEAE4"; x.fill(); x.restore();
+        let gr = x.createRadialGradient(w*.42, h*.35, 2, w/2, h*.45, w*.46); gr.addColorStop(0, "#FFFFFF"); gr.addColorStop(.6, "#F2EFEA"); gr.addColorStop(1, "#C9C3BA");
+        x.fillStyle = gr; x.beginPath(); x.ellipse(w/2, h*.45, w*.46, h*.36, 0, 0, 7); x.fill();
+        x.strokeStyle = "rgba(150,140,130,.5)"; x.lineWidth = 1.5; x.beginPath(); x.ellipse(w/2, h*.47, w*.3, h*.22, 0, 0, 7); x.stroke();
+      });
+      for(const sx of slots) c.drawImage(plate, sx - L.pw/2, ty - cw*.2, L.pw, cw*.44);
+      // 컵 아래 물건 (컵이 들려 있을 때만 보여요)
+      const under = (i, x) => {
+        const s = cw*.5;
+        if(i === item){
+          const ms = gSpr("mat:" + mat + Math.round(s), s*1.3, s*1.3, (g, w) => {
+            g.save(); g.shadowColor = "rgba(255,240,170,1)"; g.shadowBlur = w*.18;
+            if(mat === "cotton") drawCottonFriend(g, w/2, w*.52, w*.26, true);
+            else { rrect(g, w*.12, w*.24, w*.76, w*.52, w*.1); g.fillStyle = pat(g, mat, (TILE[mat] || 128)*.75); g.fill(); }
+            g.restore();
+            if(mat !== "cotton"){ rrect(g, w*.12, w*.24, w*.76, w*.52, w*.1); shade(g, 0, w*.24, 0, w*.76, [[0, "rgba(255,255,255,.45)"], [.5, "rgba(255,255,255,0)"], [1, "rgba(0,0,0,.2)"]]); g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 2; g.stroke(); }
+          });
+          c.drawImage(ms, x - s*.65, ty - s*.95, s*1.3, s*1.3);
+        } else {
+          const is = gSpr("ice" + Math.round(s), s*1.1, s*1.1, (g, w) => drawIce(g, w/2, w/2, w*.62, null));
+          c.drawImage(is, x - s*.55, ty - s*.9, s*1.1, s*1.1);
+        }
+      };
+      const order = cups.map((cp, i) => i).sort((a, b) => cups[a].z - cups[b].z);
+      for(const i of order){
+        const cp = cups[i], lift = cp.lift, zy = cp.z*ch*.18, sc = 1 + cp.z*.06;
+        if(lift > .02) under(i, cp.x);
+        const w = cw*sc, h = ch*sc;
+        c.drawImage(cs, cp.x - w/2, ty - h*.9 - lift*ch*.72 + zy, w, h);
+      }
+      if(ph === "show" || (ph === "reveal" && ok)){
+        c.font = '700 15px "Noto Sans KR", sans-serif'; c.textAlign = "center"; c.textBaseline = "middle";
+        const txt = `${byId[mat].name} · ${CUP_MSG[mat]}`, x = Math.min(GE.W - 10, Math.max(10, slots[cups[item].slot])), y = ty + cw*.38;
+        const tw = c.measureText(txt).width + 24; rrect(c, Math.max(6, Math.min(GE.W - tw - 6, x - tw/2)), y - 15, tw, 30, 15); c.fillStyle = "rgba(20,10,8,.7)"; c.fill();
+        c.fillStyle = "#7CF0A8"; c.fillText(txt, Math.max(6 + tw/2, Math.min(GE.W - tw/2 - 6, x)), y + 1);
+      }
+      if(ph === "pick"){ c.font = '24px "Jua", "Noto Sans KR", sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; c.lineWidth = 5; c.strokeStyle = "rgba(20,10,8,.8)"; c.strokeText("단열재가 든 컵을 눌러요!", GE.W/2, ty + cw*.62); c.fillStyle = "#FFF3E6"; c.fillText("단열재가 든 컵을 눌러요!", GE.W/2, ty + cw*.62); }
+      if(streak >= 2){ c.font = '20px "Jua", "Noto Sans KR", sans-serif'; c.textAlign = "left"; c.textBaseline = "middle"; c.fillStyle = "#FFD36B"; c.fillText(`연속 ${streak}번 성공!`, 14, GE.hudH + 22); }
+    },
+    down(x, y){
+      if(ph !== "pick") return;
+      const {cw, ch, ty} = L;
+      let best = -1, bd = 1e9;
+      cups.forEach((cp, i) => { const dx = Math.abs(x - cp.x); if(dx < cw*.6 && y > ty - ch*1.25 && y < ty + cw*.3 && dx < bd){ bd = dx; best = i; } });
+      if(best < 0) return;
+      pickI = best; ok = best === item; ph = "reveal"; t = 0;
+      const cx = cups[best].x;
+      if(ok){
+        streak++; const pts = 20 + round*10 + (streak - 1)*10; score += pts;
+        gSfx("pop"); gPop(`찾았다! +${pts}`, cx, ty - ch*1.6, "#7CF0A8", true); gParts(cx, ty - ch*.4, "#FFE08A", 18, 1.1);
+      } else {
+        streak = 0; lives--; gSfx("oops");
+        gPop("앗, 얼음이에요!", cx, ty - ch*1.6, "#9CD2FF", true); gParts(cx, ty - ch*.4, "#CFE8FF", 12);
+      }
+    },
+    move(){}, up(){}, key(){}
+  };
+  return m;
+}
+
 /* ================= 게임 목록 · 화면 ================= */
 const GAMES = [
   {id:"brick", name:"단열 벽돌깨기", make:makeBrick, desc:"열 공으로 재료 벽돌 깨기. 단열이 잘 될수록 단단해요.", col:"#3E2A22"},
   {id:"bubble", name:"재료 버블 터트리기", make:makeBubble, desc:"같은 재료 방울 3개를 맞춰 펑!", col:"#2E4A72"},
   {id:"drop", name:"찬바람 막기", make:makeDrop, desc:"떨어지는 눈·얼음을 눌러 터뜨려 고구마를 지켜요.", col:"#24406A"},
   {id:"mole", name:"열 도둑 잡기", make:makeMole, desc:"튀어나오는 열 도둑을 콩! 친구는 누르면 안 돼요.", col:"#6B4A2E"},
-  {id:"run", name:"고구마 점프", make:makeRun, desc:"눈길을 달리며 얼음을 뛰어넘어요.", col:"#14233F"}
+  {id:"run", name:"고구마 점프", make:makeRun, desc:"눈길을 달리며 얼음을 뛰어넘어요.", col:"#14233F"},
+  {id:"cups", name:"단열재 찾기", make:makeCups, desc:"컵을 섞어도 눈을 떼지 마세요! 단열재가 든 컵은 어디?", col:"#6B4A2E"}
 ];
 const THUMBS = {};
 function thumbSrc(id){
@@ -2843,6 +2988,14 @@ function thumbSrc(id){
       rrect(c, 110, 120, 100, 32, 8); c.fillStyle = pat(c, "styro", 60); c.fill(); c.drawImage(potatoCanvas(), 112, 100, 96, 48); }
     else { drawIce(c, 220, H*.78 - 18, 36, "angry"); c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(80, H*.78 - 16); c.quadraticCurveTo(170, -10, 260, 60); c.stroke(); c.setLineDash([]);
       c.save(); c.translate(150, 60); c.rotate(.6); c.drawImage(potatoCanvas(), -40, -20, 80, 40); c.restore(); }
+  } else if(id === "cups"){
+    c.fillStyle = pat(c, "wood", 200); c.fillRect(0, 0, W, H); c.fillStyle = "rgba(30,15,8,.25)"; c.fillRect(0, 0, W, H);
+    [70, 160, 250].forEach((x, i) => {
+      const g = c.createRadialGradient(x - 8, 140, 2, x, 142, 48); g.addColorStop(0, "#fff"); g.addColorStop(1, "#C9C3BA"); c.fillStyle = g; c.beginPath(); c.ellipse(x, 142, 46, 13, 0, 0, 7); c.fill();
+      if(i === 1){ rrect(c, x - 22, 118, 44, 24, 6); c.fillStyle = pat(c, "cotton", 60); c.fill(); }
+      c.save(); c.translate(x - 40, i === 1 ? 30 : 64); drawCup(c, 80, 78); c.restore();
+    });
+    c.strokeStyle = "rgba(255,255,255,.7)"; c.lineWidth = 3; c.setLineDash([5, 6]); c.beginPath(); c.moveTo(70, 50); c.quadraticCurveTo(160, 10, 250, 50); c.stroke(); c.setLineDash([]);
   } else if(id === "mole"){
     c.fillStyle = pat(c, "wood", 200); c.fillRect(0, 0, W, H); c.fillStyle = "rgba(30,15,8,.3)"; c.fillRect(0, 0, W, H);
     rrect(c, 20, 30, 280, 140, 16); c.fillStyle = pat(c, "styro", 80); c.fill();
