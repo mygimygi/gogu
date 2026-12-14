@@ -2297,8 +2297,8 @@ function makeDrop(){
         spawn = Math.max(.32, 1.05/diff);
         const roll = Math.random(), f = roll < .4 ? DROPS[0] : roll < .65 ? DROPS[1] : roll < .88 ? DROPS[2] : DROPS[3];
         const r = f.r*Math.max(.85, sc*1.15);
-        foes.push({f, r, x:r + Math.random()*(W - 2*r), y:GE.hudH - r, hp:f.hp, vy:H*f.v*(1 + gtime/60), ph:Math.random()*6, hitT:0});
-        if(Math.random() < .09){ const it = DGOOD[(Math.random()*DGOOD.length)|0]; items.push({it, r:24*Math.max(.9, sc*1.1), x:40 + Math.random()*(W - 80), y:GE.hudH - 20, vy:H*.1}); }
+        foes.push({f, r, x:r + Math.random()*(W - 2*r), y:GE.hudH - r, hp:f.hp, vy:.8*H*f.v*(1 + gtime/60) /* 내려오는 속도: 처음보다 20% 느리게 */, ph:Math.random()*6, hitT:0});
+        if(Math.random() < .09){ const it = DGOOD[(Math.random()*DGOOD.length)|0]; items.push({it, r:24*Math.max(.9, sc*1.1), x:40 + Math.random()*(W - 80), y:GE.hudH - 20, vy:.8*H*.1}); }
       }
       const bx = W/2;
       foes.forEach(o => { o.y += o.vy*dt; o.ph += dt*3; if(o.f.zig) o.x += Math.sin(o.ph)*W*.12*dt; o.hitT = Math.max(0, o.hitT - dt); });
