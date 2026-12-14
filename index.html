@@ -1952,6 +1952,8 @@ const BCAPS = [
 function makeBrick(){
   let L, lv, score, lives, bricks, balls, caps, beams, fx, combo, px, tx, keys = {}, drag = null, laserCd = 0;
   const pW = () => L.pw*(fx.wide > 0 ? 1.5 : 1)*(fx.ice > 0 ? .62 : 1);
+  // 군고구마 받침대의 부딪힘 판정: 그림 속 고구마 몸통에 맞춘 직사각형
+  const pRect = () => { const pw = pW(), rw = pw*.84, rh = Math.max(14, pw*.22); return {x0:px - rw/2, x1:px + rw/2, y0:L.py, y1:L.py + rh, rw, rh}; };
   const speed = () => .65*Math.min(980, Math.max(380, Math.hypot(GE.W, GE.H)*.5))*(1 + lv*.1)*(fx.slow > 0 ? .68 : 1);
   function layout(){
     const W = GE.W, H = GE.H, pad = Math.max(8, W*.02), bw = (W - 2*pad)/10;
@@ -2051,7 +2053,7 @@ function makeBrick(){
         if(br){ hit(br, false); return false; } return true;
       });
       for(const b of balls){
-        if(b.stuck){ b.x = px + (b.off || 0)*pw/2; b.y = py - r - 1; continue; }
+        if(b.stuck){ b.x = px + (b.off || 0)*pRect().rw/2; b.y = py - r - 1; continue; }
         const v = Math.hypot(b.vx, b.vy) || 1; b.vx *= sp/v; b.vy *= sp/v;
         const steps = Math.max(1, Math.ceil(sp*dt/(r*.55))), h = dt/steps;
         for(let s = 0; s < steps; s++){
@@ -2060,11 +2062,18 @@ function makeBrick(){
           if(b.x < r){ b.x = r; b.vx = Math.abs(b.vx); }
           if(b.x > W - r){ b.x = W - r; b.vx = -Math.abs(b.vx); }
           if(b.y < GE.hudH + r){ b.y = GE.hudH + r; b.vy = Math.abs(b.vy); }
-          if(b.vy > 0 && b.y + r >= py && oy + r <= py + 6 && b.x >= px - pw/2 - r && b.x <= px + pw/2 + r){
-            const off = Math.max(-1, Math.min(1, (b.x - px)/(pw/2)));
-            combo = 0;
-            if(fx.magnet > 0){ b.stuck = true; b.off = off; b.y = py - r - 1; break; }
-            const a = off*1.05; b.vx = sp*Math.sin(a); b.vy = -sp*Math.cos(a); b.y = py - r; continue;
+          const pr = pRect(), qx = Math.max(pr.x0, Math.min(b.x, pr.x1)), qy = Math.max(pr.y0, Math.min(b.y, pr.y1));
+          if((b.x - qx)**2 + (b.y - qy)**2 < r*r){
+            if(oy + r <= pr.y0 + 3){ // 윗면: 맞은 자리에 따라 튕기는 방향이 달라요
+              if(b.vy < 0){ continue; }
+              const off = Math.max(-1, Math.min(1, (b.x - px)/(pr.rw/2)));
+              combo = 0;
+              if(fx.magnet > 0){ b.stuck = true; b.off = off; b.y = py - r - 1; break; }
+              const a = off*1.05; b.vx = sp*Math.sin(a); b.vy = -sp*Math.cos(a); b.y = pr.y0 - r; continue;
+            }
+            if(oy - r >= pr.y1 - 3){ b.vy = Math.abs(b.vy); b.y = pr.y1 + r; continue; } // 아랫면
+            const side = b.x < px ? -1 : 1; // 옆면: 바깥쪽으로 튕겨 나가요
+            b.vx = side*Math.max(Math.abs(b.vx), sp*.35); b.x = side < 0 ? pr.x0 - r : pr.x1 + r; continue;
           }
           if(b.y - r < top + 9*bh && b.y + r > top){
             for(const br of bricks){
@@ -2089,7 +2098,7 @@ function makeBrick(){
       const cw = Math.max(74, bw*1.1);
       caps = caps.filter(c => {
         const cx = c.x + Math.sin(c.ph)*6;
-        if(c.y + 13 >= py && c.y - 13 <= py + 18 && Math.abs(cx - px) < pw/2 + cw/2){ getCap(c.cp, cx); return false; }
+        const pr = pRect(); if(c.y + 13 >= pr.y0 && c.y - 13 <= pr.y1 && cx + cw/2 >= pr.x0 && cx - cw/2 <= pr.x1){ getCap(c.cp, cx); return false; }
         return c.y < H + 20;
       });
       if(!bricks.length){
@@ -2106,8 +2115,9 @@ function makeBrick(){
       for(const cp of caps) c.drawImage(capSpr(cp.cp), cp.x + Math.sin(cp.ph)*6 - cw/2, cp.y - 13, cw, 26);
       c.fillStyle = "#FF4FA0"; for(const b of beams) c.fillRect(b.x - 2, b.y - 12, 4, 16);
       const pw = pW();
-      if(fx.magnet > 0){ c.fillStyle = "rgba(140,100,255,.35)"; c.fillRect(px - pw/2, py - 3, pw, 5); }
-      drawPot(c, px, py - pw*.22 + pw/4, pw);
+      const pr = pRect();
+      drawPot(c, px, py + pr.rh/2 + pw*.012, pw);
+      if(fx.magnet > 0){ c.fillStyle = "rgba(160,120,255,.55)"; c.fillRect(pr.x0, py - 3, pr.rw, 4); }
       if(fx.laser > 0){ c.fillStyle = "#C2185B"; c.fillRect(px - pw*.38 - 3, py - 10, 6, 10); c.fillRect(px + pw*.38 - 3, py - 10, 6, 10); }
       const s = r*4, bsp = ballSpr(fx.fire > 0);
       for(const b of balls) c.drawImage(bsp, b.x - s/2, b.y - s/2, s, s);
