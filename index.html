@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>군고구마 단열 실험실</title>
-<meta name="claude:search" content="초등 5학년 과학 '열과 우리 생활' 단원의 가상 단열 실험 도구입니다. 학생이 코인 12개로 통, 감쌀 재료, 뚜껑을 골라 군고구마 보온 장치를 설계하고, 30분 동안 온도가 내려가는 시뮬레이션을 본 뒤 1차·2차 보고서와 보고서 이미지를 만들고, 마지막에 벽돌깨기·버블·두더지·점프·컵 돌리기 등 단열을 주제로 한 미니게임 6가지를 합니다. 자주색 고구마 껍질과 노란 속살 색을 쓴 태블릿용 화면입니다.">
+<meta name="claude:search" content="초등 5학년 과학 '열과 우리 생활' 단원의 가상 단열 실험 도구입니다. 학생이 코인 12개로 통, 감쌀 재료, 뚜껑을 골라 군고구마 보온 장치를 설계하고, 30분 동안 온도가 내려가는 시뮬레이션을 본 뒤 1차·2차 보고서와 보고서 이미지를 만들고, 마지막에 벽돌깨기·버블·두더지·점프·컵 돌리기·벽 쌓기 등 단열을 주제로 한 미니게임 7가지를 합니다. 자주색 고구마 껍질과 노란 속살 색을 쓴 태블릿용 화면입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
@@ -1835,6 +1835,12 @@ function gSfx(kind){
       for(let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/len, 3);
       const ng = ACX.createGain(); ng.gain.value = .35; n.buffer = buf; n.connect(ng); ng.connect(out); n.start(t);
     } else if(kind === "oops"){ tone("sine", 620, 330, 200, .32, .35); }
+    else if(kind === "tap"){ // 툭 (판이 놓일 때)
+      tone("triangle", 240, 170, 120, .12, .35);
+      const n = ACX.createBufferSource(), len = Math.floor(ACX.sampleRate*.03), buf = ACX.createBuffer(1, len, ACX.sampleRate), d = buf.getChannelData(0);
+      for(let i = 0; i < len; i++) d[i] = (Math.random()*2 - 1)*Math.pow(1 - i/len, 4);
+      const ng = ACX.createGain(); ng.gain.value = .25; n.buffer = buf; n.connect(ng); ng.connect(out); n.start(t);
+    }
   } catch(e){}
 }
 function gStart(){
@@ -2957,6 +2963,144 @@ function makeCups(){
   return m;
 }
 
+/* ================= 7. 단열벽 쌓기 ================= */
+// 좌우로 움직이는 재료 판을 눌러서 고구마 상자 위에 쌓아요. 어긋난 부분은 잘려 떨어져요.
+// 쌓은 재료(R값 × 남은 폭)를 실험과 같은 열 이동 식에 넣어서 '30분 뒤 고구마 온도'를 보여 줘요.
+const STACK_MATS = ["styroplate", "felt", "bubble", "cardboard", "towel", "newspaper", "cotton", "foil"];
+function makeStack(){
+  let L, blocks, cur, falls, cam, score, perfect, best, over, R, tempNow;
+  function layout(){
+    const W = GE.W, H = GE.H, baseW = Math.min(W*.6, 360), lh = Math.max(18, Math.min(32, H*.042));
+    L = {baseW, lh, dd:lh*.45, ground:H*.8, boxH:Math.max(70, Math.min(140, H*.15)), x0:W/2 - baseW/2};
+  }
+  const prevOf = () => blocks.length ? blocks[blocks.length - 1] : {x:L.x0, w:L.baseW};
+  const yOf = i => L.ground - L.boxH - (i + 1)*L.lh; // 화면 기준(카메라 전) 윗변
+  function calcTemp(){
+    R = byId.styro.R; blocks.forEach(b => R += byId[b.id].R*(b.w/L.baseW));
+    const G = 1/(1 + R) + .1;
+    tempNow = finalOf(TAU_BARE/G);
+  }
+  function spawn(){
+    const p = prevOf(), n = blocks.length, fromLeft = n % 2 === 0;
+    const v = Math.min(GE.W*1.15, GE.W*(.42 + n*.035));
+    cur = {id:STACK_MATS[n % STACK_MATS.length], w:p.w, x:fromLeft ? -p.w*.6 : GE.W - p.w*.4, dir:fromLeft ? 1 : -1, v};
+  }
+  function drawSlab(c, x, y, w, id, a){
+    const dd = L.dd, wr = Math.max(2, Math.round(w)), sp = gSpr(`stk:${id}:${wr}:${L.lh.toFixed(1)}`, wr + dd + 2, L.lh + dd + 2, (g) => paintSlab(g, 1, dd + 1, wr, id));
+    if(a != null) c.globalAlpha = a;
+    c.drawImage(sp, x - 1, y - dd - 1, wr + dd + 2, L.lh + dd + 2);
+    c.globalAlpha = 1;
+  }
+  function paintSlab(c, x, y, w, id){
+    const lh = L.lh, dd = L.dd;
+    // 윗면
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w + dd, y - dd); c.lineTo(x + dd, y - dd); c.closePath();
+    c.fillStyle = pat(c, id, (TILE[id] || 128)*.55); c.fill(); c.fillStyle = "rgba(255,255,255,.28)"; c.fill();
+    // 옆면
+    c.beginPath(); c.moveTo(x + w, y); c.lineTo(x + w + dd, y - dd); c.lineTo(x + w + dd, y - dd + lh); c.lineTo(x + w, y + lh); c.closePath();
+    c.fillStyle = pat(c, id, (TILE[id] || 128)*.55); c.fill(); c.fillStyle = "rgba(0,0,0,.32)"; c.fill();
+    // 앞면
+    c.fillStyle = pat(c, id, (TILE[id] || 128)*.55); c.fillRect(x, y, w, lh);
+    const gr = c.createLinearGradient(0, y, 0, y + lh); gr.addColorStop(0, "rgba(255,255,255,.12)"); gr.addColorStop(1, "rgba(0,0,0,.25)"); c.fillStyle = gr; c.fillRect(x, y, w, lh);
+    c.strokeStyle = "rgba(0,0,0,.35)"; c.lineWidth = 1; c.strokeRect(x + .5, y + .5, w - 1, lh - 1);
+  }
+  function drop(){
+    if(!cur || over) return;
+    const p = prevOf(), lh = L.lh;
+    let left = Math.max(cur.x, p.x), right = Math.min(cur.x + cur.w, p.x + p.w), ov = right - left;
+    const y = yOf(blocks.length);
+    if(ov <= 0){ // 완전히 빗나감
+      falls.push({x:cur.x, y, w:cur.w, id:cur.id, vy:0, rot:0, vr:(cur.x < p.x ? -1 : 1)*1.5});
+      cur = null; over = true; gSfx("oops");
+      setTimeout(() => { if(GE.mod === m && GE.state === "play") gEnd(score, "단열벽이 무너졌어요!", resultHTML()); }, 900);
+      return;
+    }
+    if(Math.abs(cur.x - p.x) < Math.max(5, L.baseW*.03)){ // 딱 맞음
+      left = p.x; ov = p.w; perfect++;
+      let w = ov; if(perfect >= 3) w = Math.min(L.baseW, ov + L.baseW*.06);
+      blocks.push({x:left - (w - ov)/2, w, id:cur.id});
+      score += 3 + Math.min(5, perfect);
+      gSfx("pop"); gPop(perfect >= 3 ? `딱 맞아요! ×${perfect} 판이 넓어져요` : "딱 맞아요!", GE.W/2, y + cam - 40, "#7CF0A8", true);
+      gParts(left + ov/2, y + cam, "#FFFFFF", 16, .8);
+    } else {
+      perfect = 0;
+      const cutX = cur.x < p.x ? cur.x : right, cutW = cur.w - ov;
+      falls.push({x:cutX, y, w:cutW, id:cur.id, vy:0, rot:0, vr:(cur.x < p.x ? -1 : 1)*(1 + Math.random())});
+      blocks.push({x:left, w:ov, id:cur.id});
+      score += 1; gSfx("tap");
+    }
+    const b = blocks[blocks.length - 1];
+    if(blocks.length <= STACK_MATS.length || blocks.length % 5 === 0) gPop(`${byId[b.id].name} 한 겹 더!`, GE.W/2, y + cam - 70, "#FFE08A");
+    calcTemp(); spawn();
+  }
+  function resultHTML(){
+    return `<p style="margin:0">단열벽 <b>${blocks.length}겹</b>을 쌓았어요. 이 벽을 뚜껑 위에 올리면 30분 뒤 고구마는 <b>${fmt(tempNow)}°C</b>예요. (상자만 있을 때 ${fmt(finalOf(TAU_BARE/(1/(1 + byId.styro.R) + .1)))}°C)</p>
+      <p class="sub" style="margin:0">딱 맞게 쌓을수록 벽이 넓게 남아서 열을 더 잘 막아요.</p>`;
+  }
+  const m = {
+    id:"stack", name:"단열벽 쌓기",
+    intro:() => `<p style="margin:0">고구마 상자 위로 <b>단열 재료 판</b>이 좌우로 움직여요. <b>화면을 누르면</b> 판이 떨어져서 쌓여요. 아래 판에서 삐져나온 부분은 잘려 나가요!</p>
+      <p style="margin:0"><b>딱 맞게</b> 쌓으면 보너스, 3번 연속 딱 맞으면 판이 다시 넓어져요. 쌓을수록 <b>30분 뒤 고구마 온도</b>가 올라가요.</p>
+      <p class="sub" style="margin:0">판을 완전히 빗나가면 끝나요. 갈수록 빨라져요!</p>`,
+    resize(oW){
+      const old = L ? {x0:L.x0, baseW:L.baseW} : null; layout();
+      if(blocks && old){ const k = L.baseW/old.baseW, map = x => L.x0 + (x - old.x0)*k; blocks.forEach(b => { b.x = map(b.x); b.w *= k; }); if(cur){ cur.x = map(cur.x); cur.w *= k; cur.v *= GE.W/(oW || GE.W); } falls = []; }
+    },
+    bg(c, W, H){
+      const gr = c.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, "#2E2348"); gr.addColorStop(.55, "#8E4A6B"); gr.addColorStop(1, "#F2A65A");
+      c.fillStyle = gr; c.fillRect(0, 0, W, H);
+      const r = rng(31); c.fillStyle = "rgba(255,255,255,.6)"; for(let i = 0; i < 50; i++){ c.beginPath(); c.arc(r()*W, r()*H*.5, r()*1.4 + .3, 0, 7); c.fill(); }
+    },
+    start(){ blocks = []; falls = []; cam = 0; score = 0; perfect = 0; over = false; calcTemp(); spawn(); },
+    hud:() => ({l:`${blocks ? blocks.length : 0}겹`, c:`30분 뒤 고구마 ${fmt(tempNow || T0)}°C`, cs:`${fmt(tempNow || T0)}°C`, r:`${score || 0}점`}),
+    step(dt){
+      const W = GE.W;
+      if(cur){
+        cur.x += cur.dir*cur.v*dt;
+        if(cur.x + cur.w > W + cur.w*.15){ cur.x = W + cur.w*.15 - cur.w; cur.dir = -1; }
+        if(cur.x < -cur.w*.15){ cur.x = -cur.w*.15; cur.dir = 1; }
+      }
+      falls.forEach(f => { f.vy += GE.H*2.2*dt; f.y += f.vy*dt; f.rot += f.vr*dt; });
+      falls = falls.filter(f => f.y + cam < GE.H + 200);
+      const camT = Math.max(0, (blocks.length + 2)*L.lh + L.boxH - (L.ground - GE.H*.4));
+      cam += (camT - cam)*Math.min(1, dt*5);
+    },
+    draw(c){
+      if(!blocks) m.start();
+      const {lh, ground, boxH, baseW, x0} = L, W = GE.W;
+      c.save(); c.translate(0, cam);
+      // 책상과 고구마 상자 (위가 열려 있고 단열벽이 그 위로 쌓여요) — 한 번 그려 두고 재사용
+      const bx = x0, by = ground - boxH, wx = bx + baseW*.12, wy = by + boxH*.18, ww = baseW*.76, wh = boxH*.66, top = by - 24;
+      const base = gSpr(`stk-base:${W}:${GE.H}`, W, GE.H + 24 + boxH, (g) => { g.translate(0, -top);
+        g.fillStyle = pat(g, "wood", 260); g.fillRect(0, ground, W, GE.H);
+        g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, ground, W, 6);
+        g.save(); g.shadowColor = "rgba(0,0,0,.45)"; g.shadowBlur = 14; g.shadowOffsetY = 6;
+        g.fillStyle = pat(g, "styro", 100); g.fillRect(bx, by, baseW, boxH); g.restore();
+        rrect(g, wx, wy, ww, wh, 10); const ig = g.createLinearGradient(0, wy, 0, wy + wh); ig.addColorStop(0, "#3A2620"); ig.addColorStop(1, "#5B3F33"); g.fillStyle = ig; g.fill(); });
+      c.drawImage(base, 0, top, W, GE.H + 24 + boxH);
+      const warm = Math.max(0, Math.min(1, (tempNow - 40)/40));
+      c.save(); rrect(c, wx, wy, ww, wh, 10); c.clip();
+      const gg = c.createRadialGradient(bx + baseW/2, wy + wh*.6, 4, bx + baseW/2, wy + wh*.6, ww*.6); gg.addColorStop(0, `rgba(255,150,60,${.25 + warm*.45})`); gg.addColorStop(1, "rgba(255,150,60,0)"); c.fillStyle = gg; c.fillRect(wx, wy, ww, wh); c.restore();
+      drawPot(c, bx + baseW/2, wy + wh*.62, Math.min(ww*.8, wh*1.5));
+      c.lineWidth = 2; c.strokeStyle = "rgba(255,255,255,.6)"; rrect(c, wx, wy, ww, wh, 10); c.stroke();
+      // 쌓인 단열벽
+      const vis0 = Math.max(0, Math.floor((ground - boxH - (GE.H - cam))/lh) - 2);
+      for(let i = vis0; i < blocks.length; i++){ const b = blocks[i], y = yOf(i); if(y + cam < -lh*2) continue; drawSlab(c, b.x, y, b.w, b.id); }
+      if(cur) drawSlab(c, cur.x, yOf(blocks.length), cur.w, cur.id);
+      for(const f of falls){ c.save(); c.translate(f.x + f.w/2, f.y + lh/2); c.rotate(f.rot); drawSlab(c, -f.w/2, -lh/2, f.w, f.id, .9); c.restore(); }
+      c.restore();
+      // 들어갈 재료 이름
+      if(cur && GE.state === "play"){ c.font = '700 15px "Noto Sans KR", sans-serif'; c.textAlign = "center"; c.textBaseline = "middle"; const t = `지금 쌓는 재료: ${byId[cur.id].name}`, tw = c.measureText(t).width + 26;
+        rrect(c, W/2 - tw/2, GE.hudH + 10, tw, 30, 15); c.fillStyle = "rgba(20,10,20,.55)"; c.fill(); c.fillStyle = "#FFE08A"; c.fillText(t, W/2, GE.hudH + 25); }
+      if(perfect >= 2){ c.font = '20px "Jua", "Noto Sans KR", sans-serif'; c.textAlign = "left"; c.fillStyle = "#7CF0A8"; c.fillText(`딱 맞음 ${perfect}번 연속`, 14, GE.hudH + 60); }
+    },
+    down(){ drop(); }, move(){}, up(){},
+    key(k, d){ if(d && (k === " " || k === "ArrowUp" || k === "ArrowDown")) drop(); },
+    peek:() => ({cx:cur ? cur.x : null, px:prevOf().x, n:blocks ? blocks.length : 0})
+  };
+  return m;
+}
+
 /* ================= 게임 목록 · 화면 ================= */
 const GAMES = [
   {id:"brick", name:"단열 벽돌깨기", make:makeBrick, desc:"열 공으로 재료 벽돌 깨기. 단열이 잘 될수록 단단해요.", col:"#3E2A22"},
@@ -2964,7 +3108,8 @@ const GAMES = [
   {id:"drop", name:"찬바람 막기", make:makeDrop, desc:"떨어지는 눈·얼음을 눌러 터뜨려 고구마를 지켜요.", col:"#24406A"},
   {id:"mole", name:"열 도둑 잡기", make:makeMole, desc:"튀어나오는 열 도둑을 콩! 친구는 누르면 안 돼요.", col:"#6B4A2E"},
   {id:"run", name:"고구마 점프", make:makeRun, desc:"눈길을 달리며 얼음을 뛰어넘어요.", col:"#14233F"},
-  {id:"cups", name:"단열재 찾기", make:makeCups, desc:"컵을 섞어도 눈을 떼지 마세요! 단열재가 든 컵은 어디?", col:"#6B4A2E"}
+  {id:"cups", name:"단열재 찾기", make:makeCups, desc:"컵을 섞어도 눈을 떼지 마세요! 단열재가 든 컵은 어디?", col:"#6B4A2E"},
+  {id:"stack", name:"단열벽 쌓기", make:makeStack, desc:"움직이는 재료 판을 딱 맞게 쌓아 고구마를 따뜻하게!", col:"#8E4A6B"}
 ];
 const THUMBS = {};
 function thumbSrc(id){
@@ -2988,6 +3133,12 @@ function thumbSrc(id){
       rrect(c, 110, 120, 100, 32, 8); c.fillStyle = pat(c, "styro", 60); c.fill(); c.drawImage(potatoCanvas(), 112, 100, 96, 48); }
     else { drawIce(c, 220, H*.78 - 18, 36, "angry"); c.strokeStyle = "rgba(255,255,255,.6)"; c.setLineDash([4, 5]); c.beginPath(); c.moveTo(80, H*.78 - 16); c.quadraticCurveTo(170, -10, 260, 60); c.stroke(); c.setLineDash([]);
       c.save(); c.translate(150, 60); c.rotate(.6); c.drawImage(potatoCanvas(), -40, -20, 80, 40); c.restore(); }
+  } else if(id === "stack"){
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#2E2348"); g.addColorStop(.6, "#8E4A6B"); g.addColorStop(1, "#F2A65A"); c.fillStyle = g; c.fillRect(0, 0, W, H);
+    c.fillStyle = pat(c, "wood", 200); c.fillRect(0, 160, W, 20);
+    c.fillStyle = pat(c, "styro", 60); c.fillRect(100, 128, 120, 32); c.drawImage(potatoCanvas(), 120, 132, 80, 40);
+    ["styroplate", "felt", "bubble", "cardboard", "towel"].forEach((m, i) => { const w = 120 - i*10, x = 100 + i*4 + (i === 4 ? 30 : 0), y = 112 - i*16;
+      c.fillStyle = pat(c, m, 50); c.fillRect(x, y, w, 16); c.fillStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w + 7, y - 7); c.lineTo(x + 7, y - 7); c.closePath(); c.fill(); c.strokeStyle = "rgba(0,0,0,.35)"; c.strokeRect(x, y, w, 16); });
   } else if(id === "cups"){
     c.fillStyle = pat(c, "wood", 200); c.fillRect(0, 0, W, H); c.fillStyle = "rgba(30,15,8,.25)"; c.fillRect(0, 0, W, H);
     [70, 160, 250].forEach((x, i) => {
