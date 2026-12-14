@@ -2492,7 +2492,7 @@ function makeRun(){
     const W = GE.W, R = P.r, roll = Math.random();
     if(roll < .45){ const h = R*(1.1 + Math.random()*1.2), w = R*(1.2 + Math.random()*.6); obs.push({k:"ice", x:W + w, w, h}); }
     else if(roll < .65){ obs.push({k:"ice2", x:W + R*1.4, w:R*1.4, h:R*2.6}); }
-    else if(roll < .85){ const w = R*(3 + Math.random()*1.5); obs.push({k:"pool", x:W + w, w, h:R*.35}); }
+    else if(roll < .85){ const w = R*(2.6 + Math.random()*1.2); obs.push({k:"pool", x:W + w, w, h:R*.35}); /* 느려진 만큼 웅덩이도 조금 좁게 */ }
     else obs.push({k:"roll", x:W + R, w:R*1.6, h:R*1.6, rot:0});
   }
   const m = {
@@ -2515,11 +2515,11 @@ function makeRun(){
       gr = c.createLinearGradient(0, ground, 0, H); gr.addColorStop(0, "#E9F1FA"); gr.addColorStop(1, "#B9CBE0"); c.fillStyle = gr; c.fillRect(0, ground, W, H - ground);
       c.fillStyle = "rgba(255,255,255,.9)"; c.fillRect(0, ground, W, 3);
     },
-    start(){ obs = []; gems = []; dist = 0; speed = GE.W*.42; T = T0; inv = 0; score = 0; spawnD = GE.W*.6; gemD = GE.W*.4; jumps = 0; bonus = 0; P.y = ground - P.r; P.vy = 0; },
+    start(){ obs = []; gems = []; dist = 0; speed = GE.W*.42*.8; T = T0; inv = 0; score = 0; spawnD = GE.W*.6; gemD = GE.W*.4; jumps = 0; bonus = 0; P.y = ground - P.r; P.vy = 0; },
     hud:() => ({l:`${Math.floor((dist || 0)/40)}m`, c:`고구마 ${fmt(T == null ? T0 : T)}°C`, r:`${fmt(T == null ? T0 : T)}°C`, rc:(T || T0) >= 60 ? "#FFB35C" : (T || T0) >= 45 ? "#FFE08A" : "#9CD2FF"}),
     step(dt){
       const W = GE.W, R = P.r, g = GE.H*2.8;
-      speed = Math.min(W*.95, W*.42 + dist*.012);
+      speed = .8*Math.min(W*.95, W*.42 + dist*.012); // 처음보다 20% 느리게
       const dx = speed*dt; dist += dx;
       T -= .35*dt; inv = Math.max(0, inv - dt);
       P.vy += g*dt; P.y += P.vy*dt;
